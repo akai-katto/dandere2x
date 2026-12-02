@@ -20,6 +20,9 @@ class Status(threading.Thread):
         self.controller = controller
         self.log = logging.getLogger(name=self.con.service_request.input_file)
 
+    # The GUI shows this frame percent. Same value as the log line in run().
+    progress_callback = None
+
     def join(self, timeout=None):
         self.log.info("Join called.")
         threading.Thread.join(self, timeout)
@@ -56,3 +59,5 @@ class Status(threading.Thread):
             later = time.time()
             difference = float(later - now)
             last_10.append(difference)
+            if Status.progress_callback is not None:
+                Status.progress_callback(percent, x, self.con.frame_count, name)
