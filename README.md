@@ -92,7 +92,7 @@ Installation:
 5. Install the Python dependencies with `pip3 install --user -r requirements.txt`
 6. Run Dandere2x: `python3 main.py`. Running without any command-line arguments will attempt to start the GUI, if you want to see a complete list of options, use the `--help` argument.
 
-* You can remove the PyQt line from the requirements.txt file, if you aren't going to use the GUI.
+* You can remove the PySide6 line from the requirements.txt file, if you aren't going to use the GUI.
 * If you can't run `./linux_setup.sh`, try changing its permissions by running `chmod u+x linux_setup.sh`.
 ---
 If you are running Arch, there are [AUR](https://wiki.archlinux.org/title/Arch_User_Repository) packages for all upscaler implementations used in this project, including precompiled binaries for waifu2x-ncnn-vulkan and realsr-ncnn-vulkan. You can easily install them with an [AUR Helper](https://wiki.archlinux.org/title/AUR_helpers), such as [paru](https://github.com/morganamilo/paru).
