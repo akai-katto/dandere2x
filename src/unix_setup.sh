@@ -18,10 +18,10 @@ fi
 
 # Create d2x-cpp binary
 cd ../dandere2x_cpp || exit 1
-cmake CMakeLists.txt
-make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 
-FILE=dandere2x_cpp
+FILE=build/dandere2x_cpp
 if ! test -f "$FILE"; then
     echo "$FILE does not exist.. not sure what's wrong..."
     exit 1
@@ -32,7 +32,7 @@ cd ../src || exit 1
 
 # create the externals folder and move over the recently made d2x_cpp binary
 mkdir -p externals
-mv ../dandere2x_cpp/dandere2x_cpp ./externals/dandere2x_cpp
+mv ../dandere2x_cpp/build/dandere2x_cpp ./externals/dandere2x_cpp
 
 # download waifu2x-ncnn-vulkan and extract it the way d2x expects it
 cd externals || exit 1
