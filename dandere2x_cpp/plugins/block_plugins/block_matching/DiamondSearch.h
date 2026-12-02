@@ -32,20 +32,15 @@ Purpose: Find blocks using my custom-made implementation of diamond
 #ifndef CPP_REWORK_DIAMONDSEARCH_H
 #define CPP_REWORK_DIAMONDSEARCH_H
 
+#include <array>
 #include <memory>
 
 #include "../Block.h"
 #include "../../../frame/Frame.h"
 
-using namespace std;
-
 class DiamondSearch {
 public:
-
-    // For some reason putting constructor in .cpp file gives an error...
-    DiamondSearch(){
-
-    }
+    DiamondSearch() = default;
 
     // Implementation of match_block
     Block match_block(int x, int y);
@@ -55,10 +50,12 @@ public:
     void set_step_size(int step_size);
 
 private:
+    static constexpr int checks_per_step = 16;
+
     int max_checks = 256;  // Cutoff point for when to give up a search.
     int step_size = 2;
-    int CHECKS_PER_STEP = 16; // For how many points to probe.
-    Block::Point* get_diamond_search_points(int x_origin, int y_origin, int step_size);
+    int CHECKS_PER_STEP = checks_per_step; // For how many points to probe.
+    std::array<Block::Point, checks_per_step> get_diamond_search_points(int x_origin, int y_origin, int step_size);
     static bool flag_invalid_points(int x_bounds, int y_bounds, Block::Point points[], int size, int block_size, bool flagged[]);
 
 };

@@ -24,9 +24,11 @@ Purpose: # todo
 ===================================================================== */
 
 
-#include <iostream>
-#include <cmath>
 #include "SSIM_Function.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
 
  // Public Functions
 
@@ -98,10 +100,10 @@ double SSIM_Function::compute_ssim_color(const Frame &image_a, const Frame &imag
 
     for (int x = 0; x < block_size; x++) {
         for (int y = 0; y < block_size; y++) {
-            sigsqx += pow(
+            sigsqx += std::pow(
                     (get_rgb(image_a.get_color(image_a_x_start + x, image_a_y_start + y), rgb_component) -
                      mx), 2);
-            sigsqy += pow(
+            sigsqy += std::pow(
                     (get_rgb(image_b.get_color(image_b_x_start + x, image_b_y_start + y), rgb_component) -
                      my), 2);
 
@@ -110,7 +112,7 @@ double SSIM_Function::compute_ssim_color(const Frame &image_a, const Frame &imag
                      (get_rgb(image_b.get_color(image_b_x_start + x, image_a_y_start + y), rgb_component) -
                       my);
 
-            mse += pow((get_rgb(image_a.get_color(image_a_x_start + x, image_a_y_start + y), rgb_component))
+            mse += std::pow((get_rgb(image_a.get_color(image_a_x_start + x, image_a_y_start + y), rgb_component))
                        - (get_rgb(image_b.get_color(image_b_x_start + x, image_b_y_start + y), rgb_component)), 2);
         }
     }
@@ -121,16 +123,16 @@ double SSIM_Function::compute_ssim_color(const Frame &image_a, const Frame &imag
     sigsqy /= total_nunber_of_pixels;
     sigxy /= total_nunber_of_pixels;
 
-    double c1 = pow((0.01 * 255), 2);
-    double c2 = pow((0.03 * 255), 2);
+    double c1 = std::pow((0.01 * 255), 2);
+    double c2 = std::pow((0.03 * 255), 2);
 
     double numerator = (2 * mx * my + c1) * (2 * sigxy + c2);
-    double denominator = (pow(mx, 2) + pow(my, 2) + c1) * (sigsqx + sigsqy + c2);
+    double denominator = (std::pow(mx, 2) + std::pow(my, 2) + c1) * (sigsqx + sigsqy + c2);
 
     double ssim = numerator / denominator;
 
-    double d1 = pow(0.01 * (255*255), 2);
-    double d2 = pow(0.03 * (255*255), 2);
+    double d1 = std::pow(0.01 * (255*255), 2);
+    double d2 = std::pow(0.03 * (255*255), 2);
 
     double inverse_mse = (1 + d1) / (mse + d2);
 
@@ -167,8 +169,8 @@ char SSIM_Function::get_rgb(const Frame::Color &col, const SSIM_Function::RGB rg
         case 'b':
             return col.b;
         default:
-            cerr << "Invalid rgb_component requested from SSIM_Function::get_rgb: " << rgb_component << endl;
-            exit(1);
+            std::cerr << "Invalid rgb_component requested from SSIM_Function::get_rgb: " << rgb_component << std::endl;
+            std::exit(1);
     }
 }
 
