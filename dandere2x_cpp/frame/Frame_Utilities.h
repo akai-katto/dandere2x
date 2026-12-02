@@ -6,17 +6,21 @@
 #define CPP_REWORK_FRAME_UTILITIES_H
 
 #include "Frame.h"
+#include "../plugins/block_plugins/Block.h"
+
+#include <memory>
+#include <vector>
 
 class FrameUtilities{
 public:
 
-    static void copy_frame_using_blocks(shared_ptr<Frame> final_frame,
-                                        shared_ptr<Frame> base_image,
-                                        const vector<vector<shared_ptr<Block>>>& matched_blocks,
-                                        const int block_size){
-        for (const vector<shared_ptr<Block>>& row: matched_blocks){
+    static void copy_frame_using_blocks(std::shared_ptr<Frame> final_frame,
+                                        std::shared_ptr<Frame> base_image,
+                                        const std::vector<std::vector<std::shared_ptr<Block>>>& matched_blocks,
+                                        int block_size){
+        for (const std::vector<std::shared_ptr<Block>>& row: matched_blocks){
 
-            for (const shared_ptr<Block>& block: row) {
+            for (const std::shared_ptr<Block>& block: row) {
                 // todo fix this technical debt, see the issues in "Predictive Frame"
                 if (block == nullptr)
                     continue;
