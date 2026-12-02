@@ -9,7 +9,7 @@ def gui_start():
     app = QApplication.instance()
     if app is None:
         app = QApplication(sys.argv)
-    # Windows paints stylesheet text and native text on top of each other.
+    # Windows otherwise draws combo text twice under a stylesheet.
     app.setStyle("Fusion")
     window = MainWindow()
     window.show()

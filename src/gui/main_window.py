@@ -8,7 +8,6 @@ import yaml
 from PySide6.QtCore import QObject, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QApplication,
     QButtonGroup,
     QComboBox,
     QFileDialog,
@@ -47,6 +46,7 @@ PROCESSES = (
     ("Multi process", "multiprocess"),
 )
 ALL_SCALES = (1, 2, 3, 4)
+# Vulkan has no 3x. RealSR is 4x only.
 ALLOWED_SCALES = {
     "vulkan": (1, 2, 4),
     "realsr_ncnn_vulkan": (4,),
@@ -192,25 +192,10 @@ QToolTip {
     border: 1px solid #6a707c;
     padding: 4px;
 }
-QScrollBar:vertical {
-    background: transparent;
-    width: 10px;
-    margin: 0;
-}
-QScrollBar::handle:vertical {
-    background: #6a7180;
-    border-radius: 4px;
-    min-height: 24px;
-}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0;
-    background: transparent;
-}
 """
 
 
 class ElidedLabel(QLabel):
-    """Label that keeps a long path in the tooltip and draws the middle-elided form."""
 
     def __init__(self, empty_text, parent=None):
         super().__init__(parent)
@@ -264,14 +249,7 @@ class LogEmitter(QObject):
     message = Signal(str)
 
 
-class ProgressRelay(QObject):
-    """Carries frame progress from the status thread onto the GUI thread."""
-
-    progressed = Signal(int, int, int, str)
-
-
 class QtLogHandler(logging.Handler):
-    """Forward log records to the window. One record is shown once even if several loggers see it."""
 
     def __init__(self, emitter):
         super().__init__()
@@ -295,7 +273,6 @@ _GUI_HANDLER = None
 
 
 def install_gui_log_handler(emitter):
-    """Attach one handler to current and future loggers. Safe to call more than once."""
     global _GUI_HANDLER
     if _GUI_HANDLER is not None:
         return
@@ -317,45 +294,29 @@ def install_gui_log_handler(emitter):
             logger.addHandler(handler)
 
 
-class UpscaleWorker(QThread):
+class JobThread(QThread):
     failed = Signal(str)
     succeeded = Signal()
 
-    def __init__(self, service_request, parent=None):
+    def __init__(self, work, error_message, parent=None):
         super().__init__(parent)
-        self.service_request = service_request
+        self._work = work
+        self._error_message = error_message
 
     def run(self):
         try:
-            self.service_request.make_workspace()
-            session = Dandere2x(self.service_request)
-            session.start()
-            session.join()
+            self._work()
             self.succeeded.emit()
         except Exception:
-            logging.getLogger("dandere2x.gui").error("Upscale failed\n%s", traceback.format_exc())
-            self.failed.emit("Upscale failed. See log.")
-
-
-class DownloadWorker(QThread):
-    failed = Signal(str)
-    succeeded = Signal()
-
-    def run(self):
-        try:
-            download_and_extract_externals(os.getcwd())
-            self.succeeded.emit()
-        except Exception:
-            logging.getLogger("dandere2x.gui").error("Download failed\n%s", traceback.format_exc())
-            self.failed.emit("Could not download externals. See log.")
+            logging.getLogger("dandere2x.gui").error("%s\n%s", self._error_message, traceback.format_exc())
+            self.failed.emit(self._error_message)
 
 
 class MainWindow(QMainWindow):
+    progressed = Signal(int, int, int, str)
+
     def __init__(self):
         super().__init__()
-        app = QApplication.instance()
-        if app is not None:
-            app.setStyle("Fusion")
         self.setWindowTitle("Dandere2x")
         self.setFont(QFont("Segoe UI", 10))
 
@@ -367,8 +328,7 @@ class MainWindow(QMainWindow):
         self._worker = None
 
         self._log_emitter = LogEmitter(self)
-        self._progress_relay = ProgressRelay(self)
-        self._progress_relay.progressed.connect(self._on_frame_progress)
+        self.progressed.connect(self._on_frame_progress)
         self._file_progress = {}
         install_gui_log_handler(self._log_emitter)
         self._log = logging.getLogger("dandere2x.gui")
@@ -391,6 +351,7 @@ class MainWindow(QMainWindow):
         self._log_emitter.message.connect(self._append_log)
         self._apply_scale_limits()
         self._refresh_ready_state()
+        # A shorter window clips the scale labels and the combo text.
         hint = self.centralWidget().minimumSizeHint()
         self.setMinimumSize(max(760, hint.width()), hint.height())
         self.resize(max(820, self.minimumWidth()), self.minimumHeight())
@@ -708,7 +669,6 @@ class MainWindow(QMainWindow):
 
         input_file = self._normalize(self.input_file)
         output_file = self._normalize(self.output_file)
-        self._watch_logger(input_file)
         request = Dandere2xServiceRequest(
             input_file=input_file,
             output_file=output_file,
@@ -726,19 +686,29 @@ class MainWindow(QMainWindow):
         self._file_progress = {}
         self._listen_for_progress()
         self._set_busy(True, "Upscaling in progress.", determinate=True)
-        self._worker = UpscaleWorker(request, self)
-        self._worker.succeeded.connect(self._on_upscale_succeeded)
-        self._worker.failed.connect(self._on_job_failed)
-        self._worker.finished.connect(self._on_worker_finished)
-        self._worker.start()
+
+        def upscale():
+            request.make_workspace()
+            session = Dandere2x(request)
+            session.start()
+            session.join()
+
+        self._start_job(upscale, "Upscale failed. See log.", self._on_upscale_succeeded)
 
     def _start_download(self):
         if self._busy:
             return
         self._log.info("Downloading externals.")
         self._set_busy(True, "Downloading externals...")
-        self._worker = DownloadWorker(self)
-        self._worker.succeeded.connect(self._on_download_succeeded)
+        self._start_job(
+            lambda: download_and_extract_externals(os.getcwd()),
+            "Could not download externals. See log.",
+            self._on_download_succeeded,
+        )
+
+    def _start_job(self, work, error_message, on_success):
+        self._worker = JobThread(work, error_message, self)
+        self._worker.succeeded.connect(on_success)
         self._worker.failed.connect(self._on_job_failed)
         self._worker.finished.connect(self._on_worker_finished)
         self._worker.start()
@@ -749,16 +719,16 @@ class MainWindow(QMainWindow):
 
     def _stop_listening_for_progress(self):
         from dandere2x.dandere2x_service.core.status_thread import Status
-        if Status.progress_callback is self._report_progress:
-            Status.progress_callback = None
+        Status.progress_callback = None
 
     def _report_progress(self, percent, frame, total, name):
-        self._progress_relay.progressed.emit(int(percent), int(frame), int(total), str(name))
+        self.progressed.emit(int(percent), int(frame), int(total), str(name))
 
     def _on_frame_progress(self, percent, frame, total, name):
         if not self._busy:
             return
         self._file_progress[name] = percent
+        # Multiprocess runs parts in parallel, so the bar is their average.
         overall = int(sum(self._file_progress.values()) / len(self._file_progress))
         self.progress.setRange(0, 100)
         self.progress.setValue(overall)
@@ -810,14 +780,6 @@ class MainWindow(QMainWindow):
             self.progress.setValue(0)
             if self.status_label.property("kind") == "run":
                 self._set_status("Upscale failed. See log.", "error")
-
-    def _watch_logger(self, name):
-        if _GUI_HANDLER is None:
-            return
-        logger = logging.getLogger(name)
-        logger.setLevel(logging.INFO)
-        if _GUI_HANDLER not in logger.handlers:
-            logger.addHandler(_GUI_HANDLER)
 
     def _append_log(self, message):
         self.log_view.appendPlainText(message)
