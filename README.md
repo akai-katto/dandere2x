@@ -88,11 +88,10 @@ Installation:
 1. Download the source by [cloning this repository](https://github.com/akai-katto/dandere2x/archive/refs/heads/master.zip) or by going into [releases](https://github.com/akai-katto/dandere2x/releases) and downloading the source from there. Extract the contents of the source file.
 2. Navigate to the `src` directory inside the root of Dandere2x.
 3. While in `src` on the root directory, run `./unix_setup.sh`. This will download the lastest linux binaries for waifu2x-ncnn-vulkan and realsr-ncnn-vulkan. If you want waifu2x-converter-cpp or waifu2x-caffe, you will have to compile them from source. 
-4. Setup a virtual environment with `python3 -m venv .venv`. To activate, run `source .venv/bin/activate`. `.venv` can be exchanged for any path that you prefer. *This step is not strictly necessary, but highly recommended.*
-5. Install the Python dependencies with `pip3 install --user -r requirements.txt`
-6. Run Dandere2x: `python3 main.py`. Running without any command-line arguments will attempt to start the GUI, if you want to see a complete list of options, use the `--help` argument.
+4. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from `src` run `uv sync`. This creates `src/.venv` and installs the dependencies from `pyproject.toml`.
+5. Run Dandere2x from `src`: `uv run python main.py`. Running without any command-line arguments will attempt to start the GUI, if you want to see a complete list of options, use the `--help` argument.
 
-* You can remove the PySide6 line from the requirements.txt file, if you aren't going to use the GUI.
+* PySide6 is only needed for the GUI. Remove it from `dependencies` in `pyproject.toml` and run `uv sync` again if you are only using the command line.
 * If you can't run `./linux_setup.sh`, try changing its permissions by running `chmod u+x linux_setup.sh`.
 ---
 If you are running Arch, there are [AUR](https://wiki.archlinux.org/title/Arch_User_Repository) packages for all upscaler implementations used in this project, including precompiled binaries for waifu2x-ncnn-vulkan and realsr-ncnn-vulkan. You can easily install them with an [AUR Helper](https://wiki.archlinux.org/title/AUR_helpers), such as [paru](https://github.com/morganamilo/paru).
