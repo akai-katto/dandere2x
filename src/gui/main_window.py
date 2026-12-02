@@ -88,17 +88,19 @@ QGroupBox {
     background: #4a4e58;
     border: 1px solid #5e6470;
     border-radius: 8px;
-    margin-top: 14px;
-    padding: 16px 12px 12px 12px;
+    margin-top: 6px;
+    padding: 26px 12px 12px 12px;
     font-weight: 400;
 }
 QGroupBox::title {
-    subcontrol-origin: margin;
+    subcontrol-origin: padding;
     subcontrol-position: top left;
-    padding: 0 6px;
-    left: 10px;
+    left: 12px;
+    top: 6px;
+    padding: 0 2px;
     color: #d5d8e0;
     font-weight: 600;
+    background: transparent;
 }
 QLabel {
     color: #e8eaee;
