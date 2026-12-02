@@ -51,8 +51,8 @@ std::vector<Block::Point> ExhaustiveSearch::createSearchVector(int centx, int ce
 // Purpose: todo
 //-----------------------------------------------------------------------------
 Block ExhaustiveSearch::match_block(const int x, const int y, const int block_size) {
-    vector<Block::Point> test = createSearchVector(x, y);
-    vector<Block> blockSum = vector<Block>();
+    std::vector<Block::Point> test = createSearchVector(x, y);
+    std::vector<Block> blockSum = std::vector<Block>();
 
     //find initial disp
     for (auto &iter : test) {

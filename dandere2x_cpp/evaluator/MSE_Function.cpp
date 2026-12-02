@@ -26,6 +26,8 @@ Purpose:
 
 #include "MSE_Function.h"
 
+#include <cmath>
+
 //-----------------------------------------------------------------------------
 // Purpose: A simple square function which calculuates the "distance" or loss
 //          between two colors.
@@ -189,7 +191,7 @@ double MSE_FUNCTIONS::RGB2LAB(int R_value, int G_value, int B_value, int R_value
     Lab2[2] = 200 * (H(XYZ2[1] / adapt[1]) - H(XYZ2[2] / adapt[2]));
 
     if ( Lab2[0] > 903.3*0.008856 )
-        trans[1] = pow ( (Lab2[0]+16)*0.00862, 3);
+        trans[1] = std::pow((Lab2[0]+16)*0.00862, 3);
     else
         trans[1] = Lab2[0] * 0.001107;
 
@@ -201,13 +203,13 @@ double MSE_FUNCTIONS::RGB2LAB(int R_value, int G_value, int B_value, int R_value
     transf[0] = Lab2[1] * 0.002 + transf[1];
     transf[2] = transf[1] - Lab2[2] * 0.005;
 
-    if ( pow( transf[0], 3 ) > 0.008856 )
-        trans[0] = pow( transf[0], 3 );
+    if ( std::pow( transf[0], 3 ) > 0.008856 )
+        trans[0] = std::pow( transf[0], 3 );
     else
         trans[0] =  ((116 * transf[0]) - 16) * 0.001107;
 
-    if ( pow( transf[2], 3 ) > 0.008856 )
-        trans[2] = pow( transf[2], 3 );
+    if ( std::pow( transf[2], 3 ) > 0.008856 )
+        trans[2] = std::pow( transf[2], 3 );
     else
         trans[2] =  ((116 * transf[2]) - 16) * 0.001107;
 
@@ -225,14 +227,14 @@ double MSE_FUNCTIONS::RGB2LAB(int R_value, int G_value, int B_value, int R_value
 
     //printf("r=%f g=%f b=%f nr=%f ng=%f nb=%f\n",Lab[0],Lab[1],Lab[2],Lab2[0],Lab2[1],Lab2[2]);
 
-    value = pow((Lab[0] - Lab2[0]), 2) + pow((Lab[1] - Lab2[1]), 2) + pow((Lab[2] - Lab2[2]), 2);
+    value = std::pow((Lab[0] - Lab2[0]), 2) + std::pow((Lab[1] - Lab2[1]), 2) + std::pow((Lab[2] - Lab2[2]), 2);
     return value;
 }
 
 double MSE_FUNCTIONS::H(double q) {
     double value;
     if ( q > 0.008856 ) {
-        value = pow ( q, 0.333333 );
+        value = std::pow(q, 0.333333);
         return value;
     }
     else {

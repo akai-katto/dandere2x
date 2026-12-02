@@ -3,7 +3,10 @@
 //
 
 #include "FadeFrame.h"
+
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 
 // todo, implement parralizable implementation for fade (if needed)
 void FadeFrame::run() {
@@ -16,33 +19,31 @@ void FadeFrame::run() {
 }
 
 void FadeFrame::update_frame() {
-
     for (auto fb : this->fade_blocks) {
-        FadeFrame::add_scalar_to_image(current_frame, fb.x, fb.y, fb.scalar, block_size);
+        FadeFrame::add_scalar_to_image(current_frame, fb.x, fb.y, static_cast<int>(fb.scalar), block_size);
     }
-
 }
 
-void FadeFrame::write(const string &fade_file) {
-    std::ofstream out(fade_file + ".temp");
+void FadeFrame::write(const std::string& fade_file) {
+    const auto temp_file = std::filesystem::path(fade_file + ".temp");
+    std::ofstream out(temp_file);
 
-    for (auto &fade_block : fade_blocks) {
-        out <<
-            fade_block.x << "\n" <<
-            fade_block.y << "\n" <<
-            fade_block.scalar <<
-            std::endl;
+    for (auto& fade_block : fade_blocks) {
+        out << fade_block.x << "\n"
+            << fade_block.y << "\n"
+            << fade_block.scalar << std::endl;
     }
 
     out.close();
-    std::rename((fade_file + ".temp").c_str(), fade_file.c_str());
+    std::filesystem::rename(temp_file, fade_file);
 }
 
 // todo, comment
 void FadeFrame::parallel_function_call(int x, int y) {
     int scalar = get_scalar_for_block(x, y);
-    if (scalar == 0)
+    if (scalar == 0) {
         return;
+    }
 
     FadeFrame::add_scalar_to_image(current_frame_copy, x, y, scalar, block_size);
     if (eval->evaluate(*this->current_frame_copy,
@@ -65,15 +66,15 @@ int FadeFrame::get_scalar_for_block(int x, int y) {
 
     for (int i = x; i < x + block_size; i++) {
         for (int j = y; j < y + block_size; j++) {
-
             Frame::Color col1 = current_frame->get_color(i, j);
             Frame::Color col2 = next_frame->get_color(i, j);
 
-            sum += (int) (col2.r - col1.r) + (int) (col2.g - col1.g) + (int) (col2.b - col1.b);
+            sum += static_cast<int>(col2.r - col1.r) + static_cast<int>(col2.g - col1.g) +
+                   static_cast<int>(col2.b - col1.b);
         }
     }
 
-    return (int) std::round((sum / ((block_size * block_size) * 3)));
+    return static_cast<int>(std::round((sum / ((block_size * block_size) * 3))));
 }
 
 //-----------------------------------------------------------------------------
@@ -82,15 +83,14 @@ int FadeFrame::get_scalar_for_block(int x, int y) {
 //          out of bounds, in which case a floor / ceil function is applied.
 //-----------------------------------------------------------------------------
 Frame::Color FadeFrame::add_scalar_to_color(Frame::Color other_color, int scalar) {
-
-    int r = (int) other_color.r + scalar;
-    int g = (int) other_color.g + scalar;
-    int b = (int) other_color.b + scalar;
+    int r = static_cast<int>(other_color.r) + scalar;
+    int g = static_cast<int>(other_color.g) + scalar;
+    int b = static_cast<int>(other_color.b) + scalar;
     return Frame::bound_color(r, g, b);
 }
 
-
-void FadeFrame::add_scalar_to_image(const shared_ptr<Frame>& updated_frame, int x_start, int y_start, int scalar, int block_size) {
+void FadeFrame::add_scalar_to_image(const std::shared_ptr<Frame>& updated_frame, int x_start, int y_start, int scalar,
+                                    int block_size) {
     for (int x = x_start; x < x_start + block_size; x++) {
         for (int y = y_start; y < y_start + block_size; y++) {
             Frame::Color col = add_scalar_to_color(updated_frame->get_color(x, y), scalar);
@@ -98,4 +98,3 @@ void FadeFrame::add_scalar_to_image(const shared_ptr<Frame>& updated_frame, int 
         }
     }
 }
-

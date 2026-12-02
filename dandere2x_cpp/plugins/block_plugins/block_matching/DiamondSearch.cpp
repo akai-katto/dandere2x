@@ -27,6 +27,7 @@ Purpose:
 
 #include "DiamondSearch.h"
 #include <algorithm>
+#include <array>
 
 //-----------------------------------------------------------------------------
 // Purpose: An iterative implementation of diamond search, plus or minus some
@@ -48,7 +49,7 @@ Block DiamondSearch::match_block(int x, int y) {
 
     // Recycled variables that are cleared after each iteration
     std::vector<Block> blocks = std::vector<Block>();
-    Block::Point point_array[CHECKS_PER_STEP];
+    std::array<Block::Point, checks_per_step> point_array{};
 
     // Main loop .Note that if it hits the end of the for loop, we've gone over our max_checks, and this
     // are cutting the search short in order to keep the searching time having a constant worse-case search.
@@ -126,7 +127,7 @@ Block DiamondSearch::match_block(int x, int y) {
 
 
         // Create an array that is used to signal if a point is "valid" or not, i.e if it is legal to probe.
-        bool any_legal_points = flag_invalid_points(x_bounds, y_bounds, point_array, CHECKS_PER_STEP, 30,
+        bool any_legal_points = flag_invalid_points(x_bounds, y_bounds, point_array.data(), CHECKS_PER_STEP, 30,
                                                     flag_array);
 
         // Cycle through each search point (if it's legal that is) and add it to the block vector.
@@ -140,7 +141,7 @@ Block DiamondSearch::match_block(int x, int y) {
         }
 
         // Get the most promising block from the list (i.e the block with the smallest 'sum')
-        std::vector<Block>::iterator smallest_block = min_element(blocks.begin(), blocks.end());
+        std::vector<Block>::iterator smallest_block = std::min_element(blocks.begin(), blocks.end());
 
         // Custom-Implemented Heuristics #todo
         {
@@ -186,10 +187,11 @@ void DiamondSearch::set_step_size(int step_size) {
 //-----------------------------------------------------------------------------
 // Purpose: Neatly construct all the points diamond search for probe.
 //-----------------------------------------------------------------------------
-Block::Point *DiamondSearch::get_diamond_search_points(int x_origin, int y_origin, int step_size) {
+std::array<Block::Point, DiamondSearch::checks_per_step> DiamondSearch::get_diamond_search_points(int x_origin, int y_origin,
+                                                                                         int step_size) {
 
     //create the points to be used in diamond searching
-    Block::Point point_array[CHECKS_PER_STEP];
+    std::array<Block::Point, checks_per_step> point_array{};
 
     //construct the list of "diamond" points to be checked if legal or not
     point_array[0].x = x_origin + step_size;

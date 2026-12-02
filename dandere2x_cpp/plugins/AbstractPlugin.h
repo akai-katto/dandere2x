@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -16,43 +15,44 @@
     along with Foobar.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* 
+/*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
+Original Author: aka_katto
+Date: 4/11/20
 Purpose: An abstract class describing inherited d2x_cpp classes.
- 
+
 ===================================================================== */
 
 
 #ifndef CPP_REWORK_ABSTRACTPLUGIN_H
 #define CPP_REWORK_ABSTRACTPLUGIN_H
 
-#include <string>
-#include <utility>
+#include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../frame/Frame.h"
 #include "block_plugins/Block.h"
 
-using namespace std;
-
 class AbstractPlugin {
 public:
+    virtual ~AbstractPlugin() = default;
 
     // Note that "current_frame" is not const, and can be updated in the "update_frame" function, once the plugin
     // "updates" it.
-    AbstractPlugin(shared_ptr<Frame> current_frame,
-                   shared_ptr<Frame> next_frame,
-                   shared_ptr<Frame> next_frame_compressed,
-                   const int block_size) {
-
-        this->current_frame = current_frame;
-        this->next_frame = next_frame;
-        this->next_frame_compressed = next_frame_compressed;
+    AbstractPlugin(std::shared_ptr<Frame> current_frame,
+                   std::shared_ptr<Frame> next_frame,
+                   std::shared_ptr<Frame> next_frame_compressed,
+                   int block_size) {
+        this->current_frame = std::move(current_frame);
+        this->next_frame = std::move(next_frame);
+        this->next_frame_compressed = std::move(next_frame_compressed);
         this->block_size = block_size;
     }
-
 
     // Every plugin needs to be 'ran' to some extent.
     virtual void run() = 0;
@@ -62,52 +62,45 @@ public:
 
     // Writes blocks in a python / c++ safe manner (writes to a tempfile then renames to prevent python from
     // pre-maturely reading). Checks if the "sum" is less than zero for each block, which denotes
-    void write_blocks(const string &output, const vector<vector<shared_ptr<Block>>> &blocks) {
-        // Write the predictive vectors out
-
-        string temp_file = output + ".temp";
+    void write_blocks(const std::string& output, const std::vector<std::vector<std::optional<Block>>>& blocks) {
+        const auto temp_file = std::filesystem::path(output + ".temp");
         std::ofstream out(temp_file);
 
-        for (const vector<shared_ptr<Block>> &row: blocks) {
-            for (const shared_ptr<Block> &block: row) {
-                // todo fix this technical debt, see the issues in "Predictive Frame"
-                if (block == nullptr)
+        for (const std::vector<std::optional<Block>>& row : blocks) {
+            for (const std::optional<Block>& block : row) {
+                if (!block.has_value()) {
                     continue;
+                }
 
                 if (block->sum != -1) { // -1 denotes an invalid block.
-                    out <<
-                        block->x_start << "\n" <<
-                        block->y_start << "\n" <<
-                        block->x_end << "\n" <<
-                        block->y_end
-                        << std::endl;
+                    out << block->x_start << "\n"
+                        << block->y_start << "\n"
+                        << block->x_end << "\n"
+                        << block->y_end << std::endl;
                 }
             }
         }
         out.close();
-        std::rename((temp_file).c_str(), output.c_str());
+        std::filesystem::rename(temp_file, output);
     }
 
-    static void write_empty_file(const string &output) {
-        string temp_file = output + ".temp";
+    static void write_empty_file(const std::string& output) {
+        const auto temp_file = std::filesystem::path(output + ".temp");
         std::ofstream out(temp_file);
 
         out.close();
-        std::rename((temp_file).c_str(), output.c_str());
+        std::filesystem::rename(temp_file, output);
     }
 
 protected:
-
     // Every plugin *should* utilize some sort of parallel optimization, although it doesn't need t.
     virtual void parallel_function_call(int x, int y) = 0;
 
-    shared_ptr<Frame> current_frame;
-    shared_ptr<Frame> next_frame;
-    shared_ptr<Frame> next_frame_compressed;
+    std::shared_ptr<Frame> current_frame;
+    std::shared_ptr<Frame> next_frame;
+    std::shared_ptr<Frame> next_frame_compressed;
 
     int block_size;
-
-
 };
 
 #endif //CPP_REWORK_ABSTRACTPLUGIN_H

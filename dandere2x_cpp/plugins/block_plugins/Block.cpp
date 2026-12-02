@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -16,80 +15,57 @@
     along with Foobar.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* 
+/*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
-Purpose: 
- 
+Original Author: aka_katto
+Date: 4/11/20
+Purpose:
+
 ===================================================================== */
 
 #include "Block.h"
 
-Block::Block(const Block &other) {
-    this->x_start = other.x_start;
-    this->y_start = other.y_start;
-    this->x_end = other.x_end;
-    this->y_end = other.y_end;
-    this->sum = other.sum;
-    this->valid = other.valid;
+#include <functional>
+#include <utility>
 
-    this->left_to_right_hash = other.left_to_right_hash;
-    this->right_to_left_hash = other.right_to_left_hash;
+namespace {
+
+std::size_t hash_coordinates(int x_start, int y_start, int x_end, int y_end) {
+    std::size_t hash = 0;
+    const auto mix = [&](int value) {
+        hash ^= std::hash<int>{}(value) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    };
+    mix(x_start);
+    mix(y_start);
+    mix(x_end);
+    mix(y_end);
+    return hash;
 }
 
-Block::Block() {
-    this->x_start = -1;
-    this->y_start = -1;
-    this->x_end = -1;
-    this->y_end = -1;
-    this->sum = INT32_MAX;
-    this->valid = false;
-    this->left_to_right_hash = -1;
-    this->right_to_left_hash = -1;
-}
+}  // namespace
 
-Block::Block(int x_start, int y_start, int x_end, int y_end, double sum) {
-    this->x_start = x_start;
-    this->y_start = y_start;
-    this->x_end = x_end;
-    this->y_end = y_end;
-    this->sum = sum;
-    this->valid = true;
-
-    // memoization stuff
-    string left_to_right_string = to_string(x_start) + " " + to_string(y_start) + " " +
-                                  to_string(x_end) + " " + to_string(y_end);
-
-    string right_to_left_string = to_string(x_end) + " " + to_string(y_end) + " " +
-                                  to_string(x_start) + " " + to_string(y_start);
-
-    this->left_to_right_hash = hash<string>{}(left_to_right_string);
-    this->right_to_left_hash = hash<string>{}(right_to_left_string);
-}
+Block::Block(int x_start, int y_start, int x_end, int y_end, double sum)
+    : x_start(x_start),
+      y_start(y_start),
+      x_end(x_end),
+      y_end(y_end),
+      sum(sum),
+      valid(true),
+      left_to_right_hash(hash_coordinates(x_start, y_start, x_end, y_end)),
+      right_to_left_hash(hash_coordinates(x_end, y_end, x_start, y_start)) {}
 
 void Block::reverse_block() {
-    // Reverse a blocks direction.
-
-    int temp_x_start = this->x_start;
-    int temp_y_start = this->y_start;
-
-    this->x_start = x_end;
-    this->y_start = y_end;
-    this->x_end = temp_x_start;
-    this->y_end = temp_y_start;
+    std::swap(x_start, x_end);
+    std::swap(y_start, y_end);
+    std::swap(left_to_right_hash, right_to_left_hash);
 }
-
-
-// Protected
 
 //-----------------------------------------------------------------------------
 // Purpose: Checks if two blocks are equivalent either by default or under a
 //          flip_direction() operation. We can use hashes to efficiently check
 //          for this.
 //-----------------------------------------------------------------------------
-bool Block::is_equivalent(const Block &other) const {
+bool Block::is_equivalent(const Block& other) const {
     return (this->left_to_right_hash == other.right_to_left_hash) ||
            (this->left_to_right_hash == other.left_to_right_hash);
 }
-

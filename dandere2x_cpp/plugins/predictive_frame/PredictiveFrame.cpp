@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -16,19 +15,25 @@
     along with Foobar.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* 
+/*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
+Original Author: aka_katto
+Date: 4/11/20
 Purpose: todo
- 
+
 ===================================================================== */
 
-#include <cmath>
-#include <fstream>
 #include "PredictiveFrame.h"
+
 #include "../../easyloggingpp/easylogging++.h"
 #include "../../frame/Frame_Utilities.h"
+
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <optional>
+#include <print>
+#include <vector>
 
 //-----------------------------------------------------------------------------
 // Purpose: Match every block using the chosen block_matching algorithm chosen
@@ -45,7 +50,7 @@ void PredictiveFrame::parallel_function_call(int x, int y) {
                        block_size)) {
 
         matched_stationary_blocks += 1;
-        this->matched_blocks[x][y] = make_shared<Block>(x, y, x, y, 1);
+        this->matched_blocks[static_cast<std::size_t>(x)][static_cast<std::size_t>(y)] = Block(x, y, x, y, 1);
         return;
     }
 
@@ -64,16 +69,13 @@ void PredictiveFrame::parallel_function_call(int x, int y) {
                        block_size)) {
 
         matched_moving_blocks += 1;
-        this->matched_blocks[x][y] = make_shared<Block>(matched_block.x_start, matched_block.y_start,
-                                                        matched_block.x_end, matched_block.y_end,
-                                                        1);
+        this->matched_blocks[static_cast<std::size_t>(x)][static_cast<std::size_t>(y)] =
+            Block(matched_block.x_start, matched_block.y_start, matched_block.x_end, matched_block.y_end, 1);
         return;
     }
 
     // -1 denotes an invalid block.
-    this->matched_blocks[x][y] = make_shared<Block>(x, y,
-                                                    x, y,
-                                                    -1);
+    this->matched_blocks[static_cast<std::size_t>(x)][static_cast<std::size_t>(y)] = Block(x, y, x, y, -1);
 }
 
 
@@ -86,13 +88,11 @@ void PredictiveFrame::run() {
 
     // Don't conduct block matches if the PSNR is terribly low.
     if (psnr < 10) {
-        std::cout << "PSNR " << psnr << std::endl;
-        std::cout << "PSNR is low - not going to match blocks" << std::endl;
-    }
-    else{
+        std::println("PSNR {}", psnr);
+        std::println("PSNR is low - not going to match blocks");
+    } else {
         match_blocks();
     }
-
 }
 
 //-----------------------------------------------------------------------------
@@ -102,7 +102,6 @@ void PredictiveFrame::match_blocks() {
 
     int x = 0;
     int y = 0;
-    int num_threads = 8;
 
 //#pragma omp parallel for shared(current_frame, next_frame, next_frame_compressed, matched_blocks) private(x, y)
 
@@ -119,29 +118,29 @@ void PredictiveFrame::match_blocks() {
 //-----------------------------------------------------------------------------
 // Purpose: Writes the residuals (i.e the blocks that did not get matched )
 //-----------------------------------------------------------------------------
-void PredictiveFrame::write(const string &predictive_vectors_output, const string &residual_vectors_output) {
+void PredictiveFrame::write(const std::string& predictive_vectors_output, const std::string& residual_vectors_output) {
     int max_blocks_possible = (current_frame->get_height() * this->current_frame->get_width()) / (block_size * block_size);
     int total_found_blocks = (matched_stationary_blocks + matched_moving_blocks);
     int missing_blocks = max_blocks_possible - total_found_blocks;
     int missing_blocks_pixel_count = missing_blocks * ((block_size + bleed) * (block_size + bleed));
     int total_pixels = current_frame->get_width() * current_frame->get_height();
 
-    LOG(INFO) << "Comparing " << (int) (total_pixels * 0.95) << " < " << missing_blocks_pixel_count << std::endl;
+    LOG(INFO) << std::format("Comparing {} < {}", static_cast<int>(total_pixels * 0.95), missing_blocks_pixel_count);
 
-    if ((int) (total_pixels * 0.95) < missing_blocks_pixel_count) {
+    if (static_cast<int>(total_pixels * 0.95) < missing_blocks_pixel_count) {
         // We decided not to keep any of the blocks.. abandon all the progress we did in this function
 
-        LOG(INFO) << "Too many missing blocks - conducting redraw" << std::endl;
+        LOG(INFO) << "Too many missing blocks - conducting redraw";
         this->write_blocks(predictive_vectors_output, {});
         this->write_blocks(residual_vectors_output, {});
-    }
-    else{
+    } else {
         write_positive_case(predictive_vectors_output, residual_vectors_output);
         update_frame();
     }
 }
 
-void PredictiveFrame::write_positive_case(const string &predictive_vectors_output, const string &residual_vectors_output) {
+void PredictiveFrame::write_positive_case(const std::string& predictive_vectors_output,
+                                          const std::string& residual_vectors_output) {
     // I apologize to myself / any maintainer that this is in a big function, but couldn't find a way to make this
     // split up into a few smaller bits and pieces.
 
@@ -156,13 +155,13 @@ void PredictiveFrame::write_positive_case(const string &predictive_vectors_outpu
      * stitched back together once it's finished.
      */
 
-    LOG(INFO) <<  "matched moving blocks: " << matched_moving_blocks << endl;
+    LOG(INFO) << std::format("matched moving blocks: {}", matched_moving_blocks);
     // Create vectors matching the missing blocks to the residuals image.
-    vector<shared_ptr<Block>> missing_blocks = PredictiveFrame::get_missing_blocks(this->matched_blocks);
-    vector<shared_ptr<Block>> vector_displacements;
+    std::vector<Block> missing_blocks = PredictiveFrame::get_missing_blocks(this->matched_blocks);
+    std::vector<std::optional<Block>> vector_displacements;
 
-    int missing_blocks_length = missing_blocks.size();
-    int dimension = sqrt(missing_blocks_length) + 1; // The dimension of the output image
+    int missing_blocks_length = static_cast<int>(missing_blocks.size());
+    int dimension = static_cast<int>(std::sqrt(missing_blocks_length)) + 1; // The dimension of the output image
 
     // Start cycling through each missing block, giving it an (x,y) coordinate in the new smaller output image.
     for (int x = 0; x < dimension; x++) {
@@ -174,10 +173,9 @@ void PredictiveFrame::write_positive_case(const string &predictive_vectors_outpu
             }
 
             // Create the displacement matching the two images via vectors.
-            shared_ptr<Block> current = missing_blocks[0];
-            vector_displacements.push_back(make_shared<Block>(current->x_start , current->y_start,
-                                                              x, y, 0));
-            missing_blocks.erase(missing_blocks.begin(), missing_blocks.begin() + 1);
+            const Block& current = missing_blocks.front();
+            vector_displacements.emplace_back(Block(current.x_start, current.y_start, x, y, 0));
+            missing_blocks.erase(missing_blocks.begin());
         }
     }
 
@@ -188,7 +186,8 @@ void PredictiveFrame::write_positive_case(const string &predictive_vectors_outpu
      * text files).
      */
     this->write_blocks(predictive_vectors_output, matched_blocks);
-    vector<vector<shared_ptr<Block>>> argument_vector = {vector_displacements};
+    std::vector<std::vector<std::optional<Block>>> argument_vector;
+    argument_vector.push_back(std::move(vector_displacements));
     this->write_blocks(residual_vectors_output, argument_vector); // why is this not writing anything out?
 }
 
@@ -205,7 +204,8 @@ void PredictiveFrame::update_frame() {
 }
 
 
-void PredictiveFrame::debug_visual(const string &output_image) {
+void PredictiveFrame::debug_visual(const std::string& output_image) {
+    (void) output_image;
 //    Frame debug_frame = Frame(current_frame->get_width(), current_frame->get_height(), this->current_frame->get_bpp());
 //    FrameUtilities::copy_frame_using_blocks(debug_frame,
 //                                            current_frame,
@@ -214,7 +214,7 @@ void PredictiveFrame::debug_visual(const string &output_image) {
 //    debug_frame.write(output_image);
 }
 
-void PredictiveFrame::debug_predictive(const string &output_image) {
+void PredictiveFrame::debug_predictive(const std::string& output_image) {
     this->next_frame->write(output_image);
 }
 
@@ -224,23 +224,20 @@ void PredictiveFrame::debug_predictive(const string &output_image) {
 //          only including the blocks that were not valid. This function
 //          doesn't need to be static but is done so for readability.
 //-----------------------------------------------------------------------------
-vector<shared_ptr<Block>> PredictiveFrame::get_missing_blocks(const vector<vector<shared_ptr<Block>>> &blocks) {
+std::vector<Block> PredictiveFrame::get_missing_blocks(const std::vector<std::vector<std::optional<Block>>>& blocks) {
 
-    vector<shared_ptr<Block>> returned_blocks;
-    for (const vector<shared_ptr<Block>> &row: blocks) {
-        for (const shared_ptr<Block> &block: row) {
-            // todo fix this technical debt, see the issues in "Predictive Frame"
-            if (block == nullptr)
+    std::vector<Block> returned_blocks;
+    for (const std::vector<std::optional<Block>>& row : blocks) {
+        for (const std::optional<Block>& block : row) {
+            if (!block.has_value()) {
                 continue;
+            }
 
             if (block->sum == -1) { // -1 denotes an invalid block.
-                returned_blocks.push_back(block);
+                returned_blocks.push_back(*block);
             }
         }
     }
 
     return returned_blocks;
 }
-
-
-

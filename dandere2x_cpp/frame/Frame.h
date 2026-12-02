@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -18,8 +17,8 @@
 
 /*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
+Original Author: aka_katto
+Date: 4/11/20
 Purpose: This class is to facilitate all the functions and uses dandere2x
          will need to use when handling images. This wrapper
          wraps around stb_image, which is really portable (but not friendly
@@ -33,20 +32,39 @@ Purpose: This class is to facilitate all the functions and uses dandere2x
 #ifndef CPP_REWORK_FRAME_H
 #define CPP_REWORK_FRAME_H
 
-// internal includes
-#include <vector>
+#include <cstddef>
 #include <string>
-#include <iostream>
-#include <cstdio>
-#include <random>
-#include <string.h>
+#include <vector>
 
+#if defined(__has_include)
+#  if __has_include(<mdspan>)
+#    include <mdspan>
+#    define DANDERE2X_HAS_STD_MDSPAN 1
+#  endif
+#endif
 
-// local includes
-#include "external_headers/stb_image.h"
+#ifndef DANDERE2X_HAS_STD_MDSPAN
+#  define DANDERE2X_HAS_STD_MDSPAN 0
+#endif
 
+#if !DANDERE2X_HAS_STD_MDSPAN
+// libstdc++ through GCC 15 has no <mdspan>. This matches
+// std::mdspan<T, std::dextents<int, 2>, std::layout_left>: operator()(x, y)
+// addresses pixel y * width + x.
+template <class T>
+class LayoutLeftView {
+public:
+    LayoutLeftView(T* data, int width, int) noexcept : data_(data), width_(width) {}
 
-using namespace std;
+    T& operator()(int x, int y) const noexcept {
+        return data_[static_cast<std::size_t>(x) + static_cast<std::size_t>(y) * static_cast<std::size_t>(width_)];
+    }
+
+private:
+    T* data_;
+    int width_;
+};
+#endif
 
 class Frame {
 
@@ -60,89 +78,98 @@ public:
     // Returns a color dictated by integer values (R,G,B) bounding them to the defined [0,255] range.
     static Color bound_color(int r, int g, int b);
 
-    // todo
-    static inline Color average_color(const Color& color_a, const Color& color_b){
-
+    static Color average_color(const Color& color_a, const Color& color_b) {
         Color returned_color{};
-        returned_color.r = (unsigned char) (((int) color_a.r + (int) color_b.r) / 2);
-        returned_color.g = (unsigned char) (((int) color_a.g + (int) color_b.g) / 2);
-        returned_color.b = (unsigned char) (((int) color_a.b + (int) color_b.b) / 2);
-
+        returned_color.r = static_cast<unsigned char>((static_cast<int>(color_a.r) + static_cast<int>(color_b.r)) / 2);
+        returned_color.g = static_cast<unsigned char>((static_cast<int>(color_a.g) + static_cast<int>(color_b.g)) / 2);
+        returned_color.b = static_cast<unsigned char>((static_cast<int>(color_a.b) + static_cast<int>(color_b.b)) / 2);
         return returned_color;
     }
 
-    // Constructors //
+    explicit Frame(const std::string& file_name);
 
-    explicit Frame(const string& file_name);
+    explicit Frame(const std::string& file_name, int compression);
 
-    explicit Frame(const string& file_name, const int compression);
+    Frame(const Frame&) = default;
+    Frame(Frame&&) noexcept = default;
+    Frame& operator=(const Frame&) = default;
+    Frame& operator=(Frame&&) noexcept = default;
 
-    explicit Frame(const Frame& other);
+    explicit Frame(int width, int height, int bpp);
 
-    explicit Frame(const int width, const int height, const int bpp);
+    Frame() = default;
 
-    explicit Frame();
-
-    void write(const string& output);
+    void write(const std::string& output);
 
     // External Bounds Checking //
-    bool block_out_of_bounds(const int x, const int y, const int block_size) const;
+    [[nodiscard]] bool block_out_of_bounds(int x, int y, int block_size) const;
 
-    bool is_out_of_bounds(const int x, const int y) const;
+    [[nodiscard]] bool is_out_of_bounds(int x, int y) const;
 
-    // Trivial Getters //
-    int get_width() const {
+    [[nodiscard]] int get_width() const {
         return this->width;
     }
 
-    int get_height() const {
+    [[nodiscard]] int get_height() const {
         return this->height;
     }
 
-    int get_bpp() const {
+    [[nodiscard]] int get_bpp() const {
         return this->bpp;
     }
 
-    string get_file_name() const {
+    [[nodiscard]] std::string get_file_name() const {
         return this->file_name;
     }
 
     void apply_noise(int range);
 
-    Frame::Color &get_color(const int x, const int y) const {
-        // sanity_check("Frame::Color &Frame::get_color", x, y);
-        return const_cast<Frame::Color &>(image_colors[x][y]);
+    Color& get_color(int x, int y) {
+        return colors()(x, y);
     }
 
-    void set_color(const int x, const int y, const Frame::Color &color) {
-        // sanity_check("void Frame::set_color", x, y);
-        image_colors[x][y] = color;
+    const Color& get_color(int x, int y) const {
+        return colors()(x, y);
+    }
+
+    void set_color(int x, int y, const Color& color) {
+        colors()(x, y) = color;
     }
 
 private:
+    // layout_left makes (x, y) address pixel y * width + x, matching stb_image.
+#if DANDERE2X_HAS_STD_MDSPAN
+    using pixel_view = std::mdspan<Color, std::dextents<int, 2>, std::layout_left>;
+    using const_pixel_view = std::mdspan<const Color, std::dextents<int, 2>, std::layout_left>;
+#else
+    using pixel_view = LayoutLeftView<Color>;
+    using const_pixel_view = LayoutLeftView<const Color>;
+#endif
 
-    // Helpers
+    pixel_view colors() {
+        return pixel_view(pixels.data(), width, height);
+    }
+
+    const_pixel_view colors() const {
+        return const_pixel_view(pixels.data(), width, height);
+    }
+
     static int bound_integer(int min, int max, int val);
 
-    // meta data //
-    string file_name;
-    int width;
-    int height;
+    void populate_from_stb(unsigned char* stb_image, int loaded_width, int loaded_height, int loaded_bpp,
+                           const std::string& loaded_name);
 
-    // image information //
-    vector<vector<Frame::Color>> image_colors;
-    int bpp;
+    void sanity_check(const std::string& caller, int x, int y) const;
 
-    // common functions //
-    void sanity_check(const string &caller, const int x, const int y) const;
+    Color construct_color(const unsigned char* stb_image, int x, int y) const;
 
-    // utility functions to assist with stb_image //
-    Frame::Color construct_color(const unsigned char *stb_image, const int x, const int y) const;
+    void deconstruct_color(unsigned char* stb_image, int x, int y);
 
-    void deconstruct_color(unsigned char *stb_image, const int x, const int y);
-
-
+    std::string file_name;
+    int width = 0;
+    int height = 0;
+    std::vector<Color> pixels;
+    int bpp = 0;
 };
-
 
 #endif //CPP_REWORK_FRAME_H
