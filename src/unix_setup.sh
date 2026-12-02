@@ -70,4 +70,4 @@ find . -maxdepth 1 -name "realsr*" -exec mv {} realsr-ncnn-vulkan \;
 # create workspace folder (this needs to exist I think?)
 cd ..
 mkdir -p workspace
-echo "setup successful. install the requirements with pip3 install -r requirements.txt, preferably in a a virtual environment, then run python3 main.py"
+echo "setup successful. from src, install dependencies with uv sync, then run uv run python main.py"

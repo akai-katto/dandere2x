@@ -1,0 +1,20 @@
+[project]
+name = "dandere2x"
+version = "3.6"
+description = "A faster way to upscale videos using waifu2x using video compression technology."
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+authors = [{ name = "aka_katto" }]
+dependencies = [
+    "numpy",
+    "imageio==2.9.0",
+    "Pillow",
+    "PySide6==6.12.1",
+    "pyyaml==6.0.4",
+    "psutil",
+    "wget==3.2",
+    "colorlog==4.1.0",
+]
+
+[tool.uv]
+package = false

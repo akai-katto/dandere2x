@@ -15,7 +15,6 @@ import time
 from sys import platform
 from typing import Tuple
 
-from pip._vendor.distlib.compat import raw_input
 from wget import bar_adaptive
 
 
