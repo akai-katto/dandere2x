@@ -12,6 +12,7 @@ target_compile_features(easylogging PUBLIC cxx_std_23)
 
 add_executable(dandere2x_cpp
     main.cpp
+    driver.cpp
     dandere2x_utilities.cpp
     frame/Frame.cpp
     evaluator/MSE_Function.cpp
@@ -21,6 +22,7 @@ add_executable(dandere2x_cpp
     plugins/block_plugins/Block.cpp
     plugins/block_plugins/block_matching/DiamondSearch.cpp
     plugins/block_plugins/block_matching/ExhaustiveSearch.cpp
+    mingw_print.cpp
 )
 
 target_compile_features(dandere2x_cpp PRIVATE cxx_std_23)

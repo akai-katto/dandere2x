@@ -1,93 +1,116 @@
 #include "plugins/predictive_frame/PredictiveFrame.h"
-#include <chrono>
 
-using namespace std::chrono;
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
 
-#include <string>
-#include <iostream>
 #include "frame/external_headers/stb_image_write.h"
 #include "frame/external_headers/stb_image.h"
+
+#include <charconv>
+#include <filesystem>
+#include <format>
+#include <memory>
+#include <print>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+#include "driver.h"
+#include "easyloggingpp/easylogging++.h"
 #include "evaluator/MSE_Function.h"
 #include "evaluator/SSIM_Function.h"
 #include "plugins/block_plugins/block_matching/ExhaustiveSearch.h"
-#include "plugins/block_plugins/block_matching/AbstractBlockMatch.h"
-#include "driver.h"
-#include "easyloggingpp/easylogging++.h"
 
+namespace {
 
-using namespace std;
+int parse_int(std::string_view text, std::string_view name) {
+    int value = 0;
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const auto [ptr, ec] = std::from_chars(begin, end, value);
+    if (ec != std::errc{} || ptr != end) {
+        throw std::invalid_argument(std::format("invalid integer for {}: {}", name, text));
+    }
+    return value;
+}
 
-AbstractBlockMatch *get_block_matcher(const string &block_matcher_arg) {
+}  // namespace
 
-    if (block_matcher_arg == "exhaustive")
-        return new ExhaustiveSearch();
+std::unique_ptr<AbstractBlockMatch> get_block_matcher(std::string_view block_matcher_arg) {
+    if (block_matcher_arg == "exhaustive") {
+        return std::make_unique<ExhaustiveSearch>();
+    }
 
     throw std::logic_error("no valid block matcher selected");
 }
 
-AbstractEvaluator *get_evaluator(const string &evaluator_arg) {
+std::unique_ptr<AbstractEvaluator> get_evaluator(std::string_view evaluator_arg) {
+    if (evaluator_arg == "mse") {
+        return std::make_unique<MSE_FUNCTIONS>();
+    }
 
-    if (evaluator_arg == "mse")
-        return new MSE_FUNCTIONS();
-
-    if (evaluator_arg == "ssim")
-        return new SSIM_Function();
+    if (evaluator_arg == "ssim") {
+        return std::make_unique<SSIM_Function>();
+    }
 
     throw std::logic_error("no valid evaluator selected");
 }
 
 INITIALIZE_EASYLOGGINGPP
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
+    if (argc < 8) {
+        std::println(stderr, "usage: {} <workspace> <frame_count> <block_size> <matcher> <evaluator> <quality> <bleed>",
+                     argv[0]);
+        return 1;
+    }
 
-    // Easy Logging Setup
-    // Sample output: 2021-05-08 18:51:54,662 INFO main.cpp : block_size: 20
     el::Configurations c;
     c.setToDefault();
     c.parseFromText("*GLOBAL:\n Filename = default_log.txt");
     c.parseFromText("*GLOBAL:\n Format = %datetime %level %fbase : %msg");
     el::Loggers::reconfigureAllLoggers(c);
 
-    // Parses the users inputs and starts the driver to preform Dandere2x Block Matching Calculations.
-    bool debug = false; //debug flag
+    const std::string workspace = argv[1];
+    const std::string block_matching_arg = argv[4];
+    const std::string evaluator_arg = argv[5];
 
-    string workspace = "C:\\Users\\windw0z\\Documents\\GitHub\\dandere2x\\src\\workspace\\gui\\subworkspace";
-    string block_matching_arg = "exhaustive";
-    string evaluator_arg = "mse";
-    int frame_count = 240;
-    int block_size = 20;
-    int quality_setting = 100;
-    int bleed = 1;
-
-    // If not debug, load the passed variables.
-    if (!debug) {
-        workspace = argv[1];
-        frame_count = atoi(argv[2]);
-        block_size = atoi(argv[3]);
-        block_matching_arg = argv[4];
-        evaluator_arg = argv[5];
-        quality_setting = atoi(argv[6]);
-        bleed = atoi(argv[7]);
+    int frame_count = 0;
+    int block_size = 0;
+    int quality_setting = 0;
+    int bleed = 0;
+    try {
+        frame_count = parse_int(argv[2], "frame_count");
+        block_size = parse_int(argv[3], "block_size");
+        quality_setting = parse_int(argv[6], "quality");
+        bleed = parse_int(argv[7], "bleed");
+    } catch (const std::exception& ex) {
+        std::println(stderr, "{}", ex.what());
+        return 1;
     }
-    // Reset log file now that args have been properly parsed.
-    c.parseFromText("*GLOBAL:\n Filename = " + workspace + dandere2x_utilities::separator() + "dandere2x_cpp.log");
+
+    const auto log_path = (std::filesystem::path(workspace) / "dandere2x_cpp.log").generic_string();
+    c.parseFromText(std::format("*GLOBAL:\n Filename = {}", log_path));
     el::Loggers::reconfigureAllLoggers(c);
 
     LOG(INFO) << "Dandere2xCPP 2021 v0.1";
-    LOG(INFO) << "evaluator_arg: " << evaluator_arg << endl;
-    LOG(INFO) << "block_matching_arg: " << block_matching_arg << endl;
-    LOG(INFO) << "workspace: " << workspace << endl;
-    LOG(INFO) << "frame_count: " << frame_count << endl;
-    LOG(INFO) << "block_size: " << block_size << endl;
-    LOG(INFO) << "quality setting: " << quality_setting << endl;
+    LOG(INFO) << std::format("evaluator_arg: {}", evaluator_arg);
+    LOG(INFO) << std::format("block_matching_arg: {}", block_matching_arg);
+    LOG(INFO) << std::format("workspace: {}", workspace);
+    LOG(INFO) << std::format("frame_count: {}", frame_count);
+    LOG(INFO) << std::format("block_size: {}", block_size);
+    LOG(INFO) << std::format("quality setting: {}", quality_setting);
 
-    // Start the main driver after having loaded the arguments
-    AbstractBlockMatch *matcher = get_block_matcher(block_matching_arg);
-    AbstractEvaluator *evaluator = get_evaluator(evaluator_arg);
-    driver_difference(workspace, frame_count, block_size, quality_setting, bleed, matcher, evaluator);
+    try {
+        auto matcher = get_block_matcher(block_matching_arg);
+        auto evaluator = get_evaluator(evaluator_arg);
+        driver_difference(workspace, frame_count, block_size, quality_setting, bleed, matcher.get(), evaluator.get());
+    } catch (const std::exception& ex) {
+        LOG(ERROR) << ex.what();
+        std::println(stderr, "{}", ex.what());
+        return 1;
+    }
 
-    free(matcher); // Free used memory
     return 0;
 }
