@@ -40,10 +40,11 @@ Purpose: An abstract block matching class that will implement a block
 
 class AbstractBlockMatch {
 public:
-    AbstractBlockMatch()= default;;
+    AbstractBlockMatch() = default;
+    virtual ~AbstractBlockMatch() = default;
 
     // Set the current images so we can recycle the object pointer.
-    void set_images(shared_ptr<Frame> desired_image, shared_ptr<Frame> input_image){
+    void set_images(std::shared_ptr<Frame> desired_image, std::shared_ptr<Frame> input_image) {
         this->desired_image = std::move(desired_image);
         this->input_image = std::move(input_image);
 
@@ -56,8 +57,8 @@ public:
 
 protected:
 
-    shared_ptr<Frame> desired_image = nullptr;
-    shared_ptr<Frame> input_image = nullptr;
+    std::shared_ptr<Frame> desired_image = nullptr;
+    std::shared_ptr<Frame> input_image = nullptr;
 
     int width = 0;
     int height = 0;

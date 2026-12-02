@@ -48,7 +48,7 @@ Purpose: Dandere2x is built to have multiple evaluators, i.e the user
 class AbstractEvaluator {
 
 public:
-
+    virtual ~AbstractEvaluator() = default;
 
     bool evaluate(const Frame &current_frame,
                   const Frame &next_frame,
@@ -95,7 +95,7 @@ public:
 
         sum /= (next_frame.get_height() * next_frame.get_width());
 
-        double result = 20 * log10(255) - 10 * log10(sum);
+        double result = 20 * std::log10(255) - 10 * std::log10(sum);
         return result;
     }
 
