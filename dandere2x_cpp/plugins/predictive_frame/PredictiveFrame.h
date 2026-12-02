@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -16,10 +15,10 @@
     along with Foobar.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* 
+/*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
+Original Author: aka_katto
+Date: 4/11/20
 Purpose: Given two frames, try to find as many matching blocks between
          them, either by using stationary block matching techniques,
          or by using motion-prediction block matching algorithm.
@@ -30,26 +29,28 @@ Purpose: Given two frames, try to find as many matching blocks between
 #define CPP_REWORK_PREDICTIVEFRAME_H
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
+
 #include "../AbstractPlugin.h"
 #include "../../frame/Frame.h"
 #include "../block_plugins/Block.h"
 #include "../../evaluator/AbstractEvaluator.h"
 #include "../block_plugins/block_matching/AbstractBlockMatch.h"
 
-using namespace std;
-
-class PredictiveFrame : AbstractPlugin {
+class PredictiveFrame : public AbstractPlugin {
 public:
-    PredictiveFrame(AbstractEvaluator *eval,
-                    AbstractBlockMatch *block_matcher,
-                    shared_ptr<Frame> current_frame,
-                    shared_ptr<Frame> next_frame,
-                    shared_ptr<Frame> next_frame_compressed,
-                    const int block_size,
-                    const int bleed) : AbstractPlugin(current_frame,
-                                                      next_frame,
-                                                      next_frame_compressed, block_size) {
+    PredictiveFrame(AbstractEvaluator* eval,
+                    AbstractBlockMatch* block_matcher,
+                    std::shared_ptr<Frame> current_frame,
+                    std::shared_ptr<Frame> next_frame,
+                    std::shared_ptr<Frame> next_frame_compressed,
+                    int block_size,
+                    int bleed) : AbstractPlugin(current_frame,
+                                                next_frame,
+                                                next_frame_compressed, block_size) {
         this->eval = eval;
         this->block_matcher = block_matcher;
         this->bleed = bleed;
@@ -58,39 +59,36 @@ public:
         // the code starts running.
         // todo, fix this to not use as much memory, we're reserving pointers for each pixel, when each block should
         // be the stuff getting reserved.
-        this->matched_blocks.resize(next_frame->get_width(), vector<shared_ptr<Block>>(next_frame->get_height()));
-
+        this->matched_blocks.resize(static_cast<std::size_t>(next_frame->get_width()),
+                                    std::vector<std::optional<Block>>(static_cast<std::size_t>(next_frame->get_height())));
     }
 
     void run() override;
 
     void update_frame() override;
 
-    void write(const string &predictive_vectors_output, const string &residual_vectors_output);
+    void write(const std::string& predictive_vectors_output, const std::string& residual_vectors_output);
 
-    void debug_visual(const string &output_image);
+    void debug_visual(const std::string& output_image);
 
-    void debug_predictive(const string &output_image);
+    void debug_predictive(const std::string& output_image);
 
 protected:
-
-    void write_positive_case(const string &predictive_vectors_output, const string &residual_vectors_output);
+    void write_positive_case(const std::string& predictive_vectors_output, const std::string& residual_vectors_output);
 
 private:
-
     void match_blocks();
 
     void parallel_function_call(int x, int y) override;
 
-    static vector<shared_ptr<Block>> get_missing_blocks(const vector<vector<shared_ptr<Block>>> &blocks);
+    static std::vector<Block> get_missing_blocks(const std::vector<std::vector<std::optional<Block>>>& blocks);
 
-    vector<vector<shared_ptr<Block>>> matched_blocks;
-    AbstractEvaluator *eval;
-    AbstractBlockMatch *block_matcher;
+    std::vector<std::vector<std::optional<Block>>> matched_blocks;
+    AbstractEvaluator* eval;
+    AbstractBlockMatch* block_matcher;
     int matched_stationary_blocks = 0;
     int matched_moving_blocks = 0;
     int bleed;
 };
-
 
 #endif //CPP_REWORK_PREDICTIVEFRAME_H
