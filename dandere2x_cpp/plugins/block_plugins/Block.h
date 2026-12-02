@@ -1,4 +1,3 @@
-
 /*
     This file is part of the Dandere2x project.
 
@@ -16,10 +15,10 @@
     along with Foobar.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/* 
+/*
 ========= Copyright aka_katto 2018, All rights reserved. ============
-Original Author: aka_katto 
-Date: 4/11/20 
+Original Author: aka_katto
+Date: 4/11/20
 Purpose: A data structure representing the movement of a square grid
          within an image and MSE loss between the actual block
          between two frames.
@@ -29,55 +28,49 @@ Purpose: A data structure representing the movement of a square grid
 #ifndef CPP_REWORK_BLOCK_H
 #define CPP_REWORK_BLOCK_H
 
+#include <cstddef>
 #include <iostream>
 #include <limits>
-#include <string>
-
-using namespace std;
 
 class Block {
 
 public:
-
-    // A nifty struct to have when block matching.
     struct Point {
-        int x;
-        int y;
+        int x = 0;
+        int y = 0;
     };
 
-    int x_start;
-    int y_start;
-    int x_end;
-    int y_end;
-    double sum;
-    bool valid;
+    int x_start = -1;
+    int y_start = -1;
+    int x_end = -1;
+    int y_end = -1;
+    double sum = std::numeric_limits<double>::infinity();
+    bool valid = false;
 
     Block(int x_start, int y_start, int x_end, int y_end, double sum);
 
-    Block();
+    Block() = default;
 
-    Block(const Block &other);
+    Block(const Block& other) = default;
+    Block& operator=(const Block& other) = default;
 
-    [[nodiscard]] bool is_equivalent(const Block &other) const;
+    [[nodiscard]] bool is_equivalent(const Block& other) const;
 
     void reverse_block();
 
     // Compare a blocks mean squared error with relation to another block.
-    bool operator<(const Block &other) const {
+    bool operator<(const Block& other) const {
         return this->sum < other.sum;
     }
 
-    friend std::ostream &operator<<(std::ostream &os, Block &block) {
-        return os << block.x_start <<" " <<  block.y_start << " " << block.x_end << " " << block.y_end << "\n";
+    friend std::ostream& operator<<(std::ostream& os, const Block& block) {
+        return os << block.x_start << " " << block.y_start << " " << block.x_end << " " << block.y_end << "\n";
     }
-
 
 // Ignore these sections unless you're working with memoization
 protected:
-    unsigned long left_to_right_hash;
-    unsigned long right_to_left_hash;
+    std::size_t left_to_right_hash = 0;
+    std::size_t right_to_left_hash = 0;
 };
-
-
 
 #endif //CPP_REWORK_BLOCK_H
