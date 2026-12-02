@@ -174,9 +174,11 @@ QProgressBar {
     background: #353941;
     border: none;
     border-radius: 3px;
-    min-height: 8px;
-    max-height: 8px;
+    min-height: 18px;
+    max-height: 18px;
     text-align: center;
+    color: #f2f3f5;
+    font-weight: 400;
 }
 QProgressBar::chunk {
     background: #3c9d6e;
@@ -258,6 +260,12 @@ class ElidedLabel(QLabel):
 
 class LogEmitter(QObject):
     message = Signal(str)
+
+
+class ProgressRelay(QObject):
+    """Carries frame progress from the status thread onto the GUI thread."""
+
+    progressed = Signal(int, int, int, str)
 
 
 class QtLogHandler(logging.Handler):
@@ -357,6 +365,9 @@ class MainWindow(QMainWindow):
         self._worker = None
 
         self._log_emitter = LogEmitter(self)
+        self._progress_relay = ProgressRelay(self)
+        self._progress_relay.progressed.connect(self._on_frame_progress)
+        self._file_progress = {}
         install_gui_log_handler(self._log_emitter)
         self._log = logging.getLogger("dandere2x.gui")
         self._log.setLevel(logging.INFO)
@@ -538,7 +549,8 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
-        self.progress.setTextVisible(False)
+        self.progress.setFormat("%p%")
+        self.progress.setTextVisible(True)
         layout.addWidget(self.progress)
         return self._fixed_section(box)
 
@@ -709,7 +721,9 @@ class MainWindow(QMainWindow):
             upscale_engine=UpscalingEngineType.from_str(self.engine_box.currentData()),
         )
         self._log.info("Starting upscale: %s", input_file)
-        self._set_busy(True, "Upscaling in progress.")
+        self._file_progress = {}
+        self._listen_for_progress()
+        self._set_busy(True, "Upscaling in progress.", determinate=True)
         self._worker = UpscaleWorker(request, self)
         self._worker.succeeded.connect(self._on_upscale_succeeded)
         self._worker.failed.connect(self._on_job_failed)
@@ -727,7 +741,31 @@ class MainWindow(QMainWindow):
         self._worker.finished.connect(self._on_worker_finished)
         self._worker.start()
 
-    def _set_busy(self, busy, status):
+    def _listen_for_progress(self):
+        from dandere2x.dandere2x_service.core.status_thread import Status
+        Status.progress_callback = self._report_progress
+
+    def _stop_listening_for_progress(self):
+        from dandere2x.dandere2x_service.core.status_thread import Status
+        if Status.progress_callback is self._report_progress:
+            Status.progress_callback = None
+
+    def _report_progress(self, percent, frame, total, name):
+        self._progress_relay.progressed.emit(int(percent), int(frame), int(total), str(name))
+
+    def _on_frame_progress(self, percent, frame, total, name):
+        if not self._busy:
+            return
+        self._file_progress[name] = percent
+        overall = int(sum(self._file_progress.values()) / len(self._file_progress))
+        self.progress.setRange(0, 100)
+        self.progress.setValue(overall)
+        if len(self._file_progress) == 1:
+            self._set_status("Frame %s / %s (%s%%)" % (frame, total, percent), "run")
+        else:
+            self._set_status("Frame %s / %s (%s%% overall)" % (frame, total, overall), "run")
+
+    def _set_busy(self, busy, status, determinate=False):
         self._busy = busy
         self.source_group.setEnabled(not busy)
         self.engine_group.setEnabled(not busy)
@@ -735,7 +773,10 @@ class MainWindow(QMainWindow):
         self.download_button.setEnabled(not busy)
         self.upscale_button.setEnabled((not busy) and bool(self.input_file) and bool(self.output_file))
         self._set_status(status, "run")
-        if busy:
+        if busy and determinate:
+            self.progress.setRange(0, 100)
+            self.progress.setValue(0)
+        elif busy:
             self.progress.setRange(0, 0)
 
     def _on_upscale_succeeded(self):
@@ -755,6 +796,7 @@ class MainWindow(QMainWindow):
 
     def _on_worker_finished(self):
         was_indeterminate = self.progress.maximum() == 0
+        self._stop_listening_for_progress()
         self._busy = False
         self.source_group.setEnabled(True)
         self.engine_group.setEnabled(True)
