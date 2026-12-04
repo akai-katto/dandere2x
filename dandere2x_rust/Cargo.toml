@@ -6,6 +6,4 @@ license = "GPL-3.0-only"
 description = "Drop-in Rust port of dandere2x_cpp"
 
 [dependencies]
-
-[build-dependencies]
-cc = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

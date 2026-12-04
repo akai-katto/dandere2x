@@ -7,8 +7,10 @@
 
 use std::path::Path;
 
-use crate::error::Result;
-use crate::stb;
+use image::codecs::jpeg::JpegEncoder;
+use image::{ExtendedColorType, ImageReader, RgbImage};
+
+use crate::error::{Error, Result};
 
 /// One RGB pixel. Channels stay `u8` until an evaluator reinterprets them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +35,7 @@ impl Color {
     }
 }
 
-/// Owned RGB frame. Pixels are indexed `x + y * width`, the same order as stb.
+/// Owned RGB frame. Pixels are indexed `x + y * width`, row by row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     file_name: String,
@@ -56,23 +58,38 @@ impl Frame {
     }
 
     pub fn load(path: &Path) -> Result<Self> {
-        Self::from_decoded(path, stb::load_image(path, None)?)
+        let image = read_rgb(path)?;
+        Ok(Self::from_rgb(path, image))
     }
 
     /// Decode `path`, JPEG-compress it at `quality`, and decode that JPEG.
     pub fn load_compressed(path: &Path, quality: i32) -> Result<Self> {
-        Self::from_decoded(path, stb::load_image(path, Some(quality))?)
+        let image = read_rgb(path)?;
+        let quality = quality.clamp(1, 100) as u8;
+        let mut encoded = Vec::new();
+        JpegEncoder::new_with_quality(&mut encoded, quality)
+            .encode(
+                image.as_raw(),
+                image.width(),
+                image.height(),
+                ExtendedColorType::Rgb8,
+            )
+            .map_err(|_| load_error(path))?;
+        let compressed = image::load_from_memory(&encoded)
+            .map_err(|_| load_error(path))?
+            .into_rgb8();
+        Ok(Self::from_rgb(path, compressed))
     }
 
     pub fn write_png(&self, path: &Path) -> Result<()> {
-        let mut rgb = Vec::with_capacity(self.pixels.len() * 3);
-        for pixel in &self.pixels {
-            rgb.push(pixel.r);
-            rgb.push(pixel.g);
-            rgb.push(pixel.b);
-        }
-        let encoded = stb::encode_png(self.width, self.height, &rgb)?;
-        std::fs::write(path, encoded)?;
+        let Some(image) =
+            RgbImage::from_raw(self.width as u32, self.height as u32, self.rgb_bytes())
+        else {
+            return Err(Error::new("failed to encode png"));
+        };
+        image
+            .save(path)
+            .map_err(|error| Error::new(format!("failed to encode png: {error}")))?;
         Ok(())
     }
 
@@ -113,23 +130,45 @@ impl Frame {
         (x + y * self.width) as usize
     }
 
-    fn from_decoded(path: &Path, decoded: stb::DecodedImage) -> Result<Self> {
-        let mut pixels = Vec::with_capacity(decoded.rgb.len() / 3);
-        for pixel in decoded.rgb.chunks_exact(3) {
-            pixels.push(Color {
+    fn from_rgb(path: &Path, image: RgbImage) -> Self {
+        let pixels = image
+            .pixels()
+            .map(|pixel| Color {
                 r: pixel[0],
                 g: pixel[1],
                 b: pixel[2],
-            });
-        }
-        Ok(Self {
+            })
+            .collect();
+        Self {
             file_name: path.display().to_string(),
-            width: decoded.width,
-            height: decoded.height,
-            bpp: decoded.bpp,
+            width: image.width() as i32,
+            height: image.height() as i32,
+            bpp: 3,
             pixels,
-        })
+        }
     }
+
+    fn rgb_bytes(&self) -> Vec<u8> {
+        let mut rgb = Vec::with_capacity(self.pixels.len() * 3);
+        for pixel in &self.pixels {
+            rgb.push(pixel.r);
+            rgb.push(pixel.g);
+            rgb.push(pixel.b);
+        }
+        rgb
+    }
+}
+
+fn read_rgb(path: &Path) -> Result<RgbImage> {
+    Ok(ImageReader::open(path)
+        .map_err(|_| load_error(path))?
+        .decode()
+        .map_err(|_| load_error(path))?
+        .into_rgb8())
+}
+
+fn load_error(path: &Path) -> Error {
+    Error::new(format!("failed to load image: {}", path.display()))
 }
 
 #[cfg(test)]
