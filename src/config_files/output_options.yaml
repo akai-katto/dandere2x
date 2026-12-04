@@ -10,7 +10,7 @@ dandere2x:
   bleed: 1
   max_frames_ahead: 500
 
-dandere2x_cpp:
+dandere2x_rust:
   block_matching_arg: "exhaustive"
   evaluator_arg: "mse"
 

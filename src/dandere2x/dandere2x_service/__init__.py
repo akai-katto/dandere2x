@@ -7,7 +7,7 @@ from typing import Type
 
 from dandere2x.dandere2x_service_request import Dandere2xServiceRequest, UpscalingEngineType
 from dandere2x.dandere2x_logger import set_dandere2x_logger
-from dandere2x.dandere2x_service.core.dandere2x_cpp import Dandere2xCppWrapper
+from dandere2x.dandere2x_service.core.dandere2x_cpp import Dandere2xRustWrapper
 from dandere2x.dandere2x_service.core.merge import Merge
 from dandere2x.dandere2x_service.core.min_disk_usage import MinDiskUsage
 from dandere2x.dandere2x_service.core.residual import Residual
@@ -75,7 +75,7 @@ class Dandere2xServiceThread(threading.Thread):
 
         self.min_disk_demon = MinDiskUsage(self.context, self.controller)
         self.status_thread = Status(self.context, self.controller)
-        self.dandere2x_cpp_thread = Dandere2xCppWrapper(self.context, self.controller)
+        self.dandere2x_cpp_thread = Dandere2xRustWrapper(self.context, self.controller)
 
         selected_waifu2x = _get_upscale_engine(service_request.upscale_engine)
         self.waifu2x = selected_waifu2x(context=self.context, controller=self.controller)

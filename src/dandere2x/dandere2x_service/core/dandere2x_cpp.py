@@ -25,26 +25,26 @@ from dandere2x.dandere2x_service.dandere2x_service_controller import Dandere2xCo
 from dandere2x.dandere2xlib.utils.yaml_utils import load_executable_paths_yaml
 
 
-class Dandere2xCppWrapper(threading.Thread):
+class Dandere2xRustWrapper(threading.Thread):
     """
-    A wrapper for the dandere2x_cpp module. It simply calls the module using information used from the context.
+    A wrapper for the dandere2x_rust module. It simply calls the module using information used from the context.
     """
 
     def __init__(self, context: Dandere2xServiceContext, controller: Dandere2xController):
-        threading.Thread.__init__(self, name="Dandere2xCpp")
+        threading.Thread.__init__(self, name="Dandere2xRust")
         self.context = context
         self.controller = controller
 
-        self.dandere2x_cpp_subprocess = None
+        self.dandere2x_rust_subprocess = None
         self.log = logging.getLogger()
 
-        dandere2x_cpp_dir = load_executable_paths_yaml()['dandere2x_cpp']
-        self.exec_command = [dandere2x_cpp_dir,
+        dandere2x_rust_dir = load_executable_paths_yaml()['dandere2x_rust']
+        self.exec_command = [dandere2x_rust_dir,
                              self.context.service_request.workspace,
                              str(self.context.frame_count),
                              str(self.context.service_request.block_size),
-                             self.context.dandere2x_cpp_block_matching_arg,
-                             self.context.dandere2x_cpp_evaluator_arg,
+                             self.context.dandere2x_rust_block_matching_arg,
+                             self.context.dandere2x_rust_evaluator_arg,
                              str(self.context.service_request.quality_minimum),
                              str(self.context.bleed)]
 
@@ -56,15 +56,15 @@ class Dandere2xCppWrapper(threading.Thread):
         logger = logging.getLogger(__name__)
         logger.info(self.exec_command)
 
-        console_output = open(self.context.log_dir + "dandere2x_cpp.txt", "w")
+        console_output = open(self.context.log_dir + "dandere2x_rust.txt", "w")
         console_output.write(str(self.exec_command))
-        self.dandere2x_cpp_subprocess = subprocess.run(self.exec_command, shell=False, stderr=console_output,
-                                                      stdout=console_output)
+        self.dandere2x_rust_subprocess = subprocess.run(self.exec_command, shell=False, stderr=console_output,
+                                                        stdout=console_output)
 
 
-        if self.dandere2x_cpp_subprocess.returncode == 0:
-            logger.info("D2xcpp finished correctly.")
-        elif self.dandere2x_cpp_subprocess.returncode != 0:
-            logger.error("D2xcpp ended unexpectedly.")
+        if self.dandere2x_rust_subprocess.returncode == 0:
+            logger.info("D2xRust finished correctly.")
+        elif self.dandere2x_rust_subprocess.returncode != 0:
+            logger.error("D2xRust ended unexpectedly.")
             logger.error("Dandere2x will stop the current session.")
             raise Exception
