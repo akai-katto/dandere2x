@@ -70,8 +70,8 @@ class Dandere2xServiceContext:
         self.max_frames_ahead = self.service_request.output_options["dandere2x"]["max_frames_ahead"]
 
         # Dandere2xCPP
-        self.dandere2x_cpp_block_matching_arg = self.service_request.output_options["dandere2x_cpp"]["block_matching_arg"]
-        self.dandere2x_cpp_evaluator_arg = self.service_request.output_options["dandere2x_cpp"]["evaluator_arg"]
+        self.dandere2x_rust_block_matching_arg = self.service_request.output_options["dandere2x_rust"]["block_matching_arg"]
+        self.dandere2x_rust_evaluator_arg = self.service_request.output_options["dandere2x_rust"]["evaluator_arg"]
 
 
     def log_all_variables(self):

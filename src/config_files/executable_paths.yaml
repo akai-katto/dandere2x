@@ -15,7 +15,7 @@
 ffprobe: "externals/ffprobe"
 ffmpeg: "externals/ffmpeg"
 
-dandere2x_cpp: "externals/dandere2x_cpp"
+dandere2x_rust: "externals/dandere2x_rust"
 waifu2x_vulkan: "externals/waifu2x-ncnn-vulkan/waifu2x-ncnn-vulkan"
 realsr-ncnn-vulkan: "externals/realsr-ncnn-vulkan/realsr-ncnn-vulkan"
 waifu2x_converter_cpp: "externals/waifu2x-converter-cpp/waifu2x-converter-cpp"
