@@ -6,33 +6,37 @@ if [[ $OSTYPE =~ "darwin" ]]; then
 fi
 
 # Requirements...
-if ! command -v cmake /dev/null 2>&1; then
-    echo "cmake could not be found"
-    exit
+if ! command -v cargo > /dev/null 2>&1; then
+    echo "cargo could not be found"
+    exit 1
+fi
+
+if ! command -v cc > /dev/null 2>&1 && ! command -v gcc > /dev/null 2>&1 && ! command -v clang > /dev/null 2>&1; then
+    echo "a C compiler could not be found (install gcc or clang)"
+    exit 1
 fi
 
 if ! command -v ffmpeg > /dev/null 2>&1; then
     echo could not find path to ffmpeg binary
-    exit
+    exit 1
 fi
 
-# Create d2x-cpp binary
-cd ../dandere2x_cpp || exit 1
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+# Build the release binary. The cc build script compiles the stb image shim.
+cd ../dandere2x_rust || exit 1
+cargo build --release
 
-FILE=build/dandere2x_cpp
+FILE=target/release/dandere2x_rust
 if ! test -f "$FILE"; then
     echo "$FILE does not exist.. not sure what's wrong..."
     exit 1
 fi
 
-#  get into the src folder from dandere2x_cpp
+#  get into the src folder from dandere2x_rust
 cd ../src || exit 1
 
-# create the externals folder and move over the recently made d2x_cpp binary
+# create the externals folder and move over the recently made binary
 mkdir -p externals
-mv ../dandere2x_cpp/build/dandere2x_cpp ./externals/dandere2x_cpp
+mv ../dandere2x_rust/target/release/dandere2x_rust ./externals/dandere2x_rust
 
 # download waifu2x-ncnn-vulkan and extract it the way d2x expects it
 cd externals || exit 1

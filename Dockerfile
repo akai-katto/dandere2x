@@ -1,44 +1,32 @@
-FROM ubuntu:19.10
+FROM ubuntu:24.04
 
-# Since ubuntu 19.10 isn't LTS, use LTS sources for the packages we need.
-RUN sed -i "s/archive/old-releases/" /etc/apt/sources.list \
-    && sed -i "/security/d" /etc/apt/sources.list \
-    && apt-get update
+ENV DEBIAN_FRONTEND=noninteractive
 
-# We need Nvidia Drivers
-RUN apt install -y --no-install-recommends apt-utils software-properties-common
-RUN add-apt-repository -y ppa:graphics-drivers/ppa
-RUN apt-get -y update
+# Runtime libraries for ffmpeg and the waifu2x-ncnn-vulkan binaries.
+# build-essential supplies gcc, which the Rust crate uses to compile its stb shim.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        curl \
+        ffmpeg \
+        git \
+        libvulkan1 \
+        pkg-config \
+        unzip \
+        wget \
+    && rm -rf /var/lib/apt/lists/*
 
-# Set nvidia-driver installation to not ask for keyboard configeration
-RUN export DEBIAN_FRONTEND="noninteractive" & apt-get install -y keyboard-configuration
-
-# Needed Libraries for Dandere2x
-RUN apt install -y --no-install-recommends ffmpeg nvidia-driver-440 python3.8 libvulkan1 libgtk2.0-dev pkg-config
-
-# Needed Library for Building Dandere2x (this will be removed later)
-RUN apt-get install -y cmake
-RUN apt-get install -y git-core
-RUN apt-get install -y build-essential
-RUN apt-get install -y libgl1-mesa-glx
-RUN apt-get install -y ffmpeg
-RUN apt-get install -y wget
-RUN apt-get install -y zip
+# Edition 2024 needs a current stable toolchain. Ubuntu packages are too old.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Move Dandere2x's files to /dandere2x/
 RUN mkdir /dandere2x/
 RUN git clone --recurse-submodules --progress https://github.com/aka-katto/dandere2x.git /dandere2x/dandere2x
 
-# Begin the building process
-RUN cd /dandere2x/dandere2x/src/ && bash /dandere2x/dandere2x/src/linux_setup.sh
-
-# RUN wget https://github.com/nihui/waifu2x-ncnn-vulkan/releases/download/20200606/waifu2x-ncnn-vulkan-20200606-linux.zip
-# RUN unzip waifu2x-ncnn-vulkan-20200606-linux.zip
-# RUN mv waifu2x-ncnn-vulkan-20200606-linux /dandere2x/dandere2x/src/externals/waifu2x-ncnn-vulkan
-# RUN rm waifu2x-ncnn-vulkan-20200606-linux.zip
-
-# Install Python Dependencies (note pyyaml has to be manually installed due to ubuntu:19.10 python3.8 restriction)
-# Ubuntu 19.10 will by default use python3.75 rather than the needed 3.8, so we have to manually get pip and refer to python + python as 3.8
+# Build dandere2x_rust and download the waifu2x binaries into src/externals.
+RUN cd /dandere2x/dandere2x/src/ && bash /dandere2x/dandere2x/src/unix_setup.sh
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 WORKDIR /dandere2x/dandere2x/src
@@ -46,5 +34,4 @@ RUN uv sync --frozen --no-dev
 
 ENTRYPOINT ["uv", "run", "python", "main.py"]
 
-ENV NVIDIA_DRIVER_CAPABILITIES all
-ENV DEBIAN_FRONTEND teletype
+ENV NVIDIA_DRIVER_CAPABILITIES=all

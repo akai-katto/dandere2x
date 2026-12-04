@@ -1,3 +1,5 @@
 requirements for unix
 
-- cmake
+- cargo (rustup stable; the crate uses Rust edition 2024)
+- a C compiler, gcc or clang (the image codec shim is compiled with the cc crate)
+- ffmpeg
