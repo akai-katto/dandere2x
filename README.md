@@ -67,7 +67,6 @@ https://github.com/akai-katto/dandere2x/releases/
 Dependencies:
 * python 3
 * cargo (rustup stable)
-* gcc or clang
 * ffmpeg
 
 
@@ -81,7 +80,6 @@ And after that,
 * brew install python3
 * brew install rustup
 * brew install ffmpeg
-* xcode command line tools (provides clang)
 
 Check that you have these installed by running `which cargo`, `which ffmpeg` and `which python3`. Python 3 should be installed by default. You should get an output similar to `/usr/bin/ffmpeg`, else you will need to install these packages through your [package manager](https://wiki.archlinux.org/title/Pacman/Rosetta).
 

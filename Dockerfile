@@ -3,16 +3,13 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Runtime libraries for ffmpeg and the waifu2x-ncnn-vulkan binaries.
-# build-essential supplies gcc, which the Rust crate uses to compile its stb shim.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential \
         ca-certificates \
         curl \
         ffmpeg \
         git \
         libvulkan1 \
-        pkg-config \
         unzip \
         wget \
     && rm -rf /var/lib/apt/lists/*

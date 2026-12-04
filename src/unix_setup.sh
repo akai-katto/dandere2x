@@ -11,17 +11,12 @@ if ! command -v cargo > /dev/null 2>&1; then
     exit 1
 fi
 
-if ! command -v cc > /dev/null 2>&1 && ! command -v gcc > /dev/null 2>&1 && ! command -v clang > /dev/null 2>&1; then
-    echo "a C compiler could not be found (install gcc or clang)"
-    exit 1
-fi
-
 if ! command -v ffmpeg > /dev/null 2>&1; then
     echo could not find path to ffmpeg binary
     exit 1
 fi
 
-# Build the release binary. The cc build script compiles the stb image shim.
+# Build the release binary.
 cd ../dandere2x_rust || exit 1
 cargo build --release
 
