@@ -131,6 +131,10 @@ venv.bak/
 .mypy_cache/
 dandere2x_cpp/cmake-build-release/dandere2x_cpp.exe
 
+# Rust (dandere2x_rust). Cargo writes the binary and incremental cache here.
+dandere2x_rust/target/
+**/*.rs.bk
+
 # test footage
 .mkv
 .mp4

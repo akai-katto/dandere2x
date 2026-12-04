@@ -1,0 +1,11 @@
+[package]
+name = "dandere2x_rust"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Drop-in Rust port of dandere2x_cpp"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"
